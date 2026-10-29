@@ -1,6 +1,6 @@
 # Third-party software in BioCanvas
 
-BioCanvas itself is MIT-licensed (see `LICENSE`). It bundles these files, each under its own licence.
+BioCanvas itself is MIT-licensed (see `LICENSE`). It bundles these libraries, each under its own licence.
 
 ## JavaScript libraries (`source/static/vendor/`)
 
@@ -9,19 +9,6 @@ BioCanvas itself is MIT-licensed (see `LICENSE`). It bundles these files, each u
 | [Fabric.js](https://github.com/fabricjs/fabric.js) 5.3.0 | `fabric.min.js` | MIT, Copyright (c) 2008-2015 Printio (Juriy Zaytsev, Maxim Chernyak) |
 | [jsPDF](https://github.com/parallax/jsPDF) 2.5.1 | `jspdf.umd.min.js` | MIT, Copyright (c) 2010-2021 James Hall, 2015-2021 yWorks GmbH |
 | [svg2pdf.js](https://github.com/yWorks/svg2pdf.js) | `svg2pdf.umd.min.js` | MIT, Copyright (c) 2015-2023 yWorks GmbH, 2013-2015 Vitaly Puzrin |
-
-## Fonts (SIL Open Font License 1.1)
-
-Bundled in `source/static/fonts/`, unmodified. Each is free to use, embed and redistribute under the
-[SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/); they may not be sold on their own.
-
-| Font | Copyright |
-|---|---|
-| Caveat | Copyright 2014 The Caveat Project Authors (Pablo Impallari) |
-| Gaegu | Copyright 2018 JIKJI SOFT |
-| Kalam | Copyright 2014 Indian Type Foundry |
-| Nanum Pen Script | Copyright 2010 NAVER Corporation (Sandoll Communication) |
-| Patrick Hand | Copyright 2012 Patrick Wagesreiter |
 
 ## Science icons (not in this repository)
 

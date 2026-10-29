@@ -51,5 +51,5 @@ your figures, and your Claude plan is never used.
 
 ## Licence
 
-MIT, Copyright (c) 2026 Paul H. Kim. Bundled third-party code and fonts keep their own licences, and the icons
+MIT, Copyright (c) 2026 Paul H. Kim. Bundled third-party code keeps its own licences, and the icons
 keep theirs: see `THIRD_PARTY_LICENSES.md`.
