@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" data-default-theme="light">
+<head>
+<script src="/static/frame.js"></script>
+<script src="/static/theme-switch.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioCanvas</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/vendor/fabric.min.js"></script>
+<script src="/static/vendor/jspdf.umd.min.js"></script>
+<script src="/static/vendor/svg2pdf.umd.min.js"></script>
+</head>
+<body class="at-home">
+<canvas id="bgfx" aria-hidden="true"></canvas>
+
+<header id="topbar">
+  <a class="brand" href="#" id="brandHome" title="Home">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <g class="helix">
+        <path d="M6 8 C 14 8, 26 32, 34 32" /><path d="M6 32 C 14 32, 26 8, 34 8" />
+        <line x1="11" y1="11" x2="11" y2="29"/><line x1="16" y1="15" x2="16" y2="25"/><line x1="24" y1="15" x2="24" y2="25"/><line x1="29" y1="11" x2="29" y2="29"/>
+      </g>
+    </svg>
+    <span class="word">Bio<b>Canvas</b></span>
+  </a>
+  <nav id="menus" aria-label="Menus"></nav>
+  <div class="docinfo editor-only">
+    <input id="docName" spellcheck="false" aria-label="Figure name">
+    <span id="saveState"></span>
+  </div>
+  <div class="top-right">
+    <span data-theme-switch></span>
+    <button id="aiBtn" class="ghost-btn" title="Describe a figure; Claude drafts it">✨ AI draft</button>
+    <button id="exportBtn" class="primary editor-only" title="Export (⌘E)">Export</button>
+  </div>
+</header>
+
+<div id="toolbar" class="editor-only" role="toolbar">
+  <div class="tools" id="tools"></div>
+  <span class="sep"></span>
+  <label class="mini">Arrow
+    <select id="arrowStyle">
+      <option value="activate">→ activates</option><option value="inhibit">⊣ inhibits</option>
+      <option value="dashed">⇢ indirect</option><option value="dashed-inhibit">┄⊣ indirect inhibit</option>
+      <option value="both">↔ both ways</option><option value="plain">— plain line</option>
+    </select>
+  </label>
+  <span class="sep"></span>
+  <label class="mini swatch-lab" title="Fill for new shapes">Fill <input type="color" id="defFill" value="#9fd8ef"></label>
+  <label class="mini swatch-lab" title="Line colour for new shapes">Line <input type="color" id="defStroke" value="#1b2b3a"></label>
+  <span class="grow"></span>
+  <div class="zoombox">
+    <button id="zoomOut" title="Zoom out (−)">−</button><span id="zoomLabel">100%</span><button id="zoomIn" title="Zoom in (+)">+</button>
+    <button id="zoomFit" title="Fit (⌘0)">Fit</button>
+  </div>
+</div>
+
+<main id="main">
+  <!-- ======== home ======== -->
+  <section id="home">
+    <div class="hero">
+      <div class="kicker">Scientific figure studio. Works offline.</div>
+      <h1>Draw the biology,<br><em>not the boxes.</em></h1>
+      <p class="lede">Thousands of free, properly credited science icons; membranes, helices, pathway arrows and scale bars; journal-size artboards; vector export. Or describe a figure and let Claude draft it.</p>
+      <div id="libBanner" class="lib-banner hidden"></div>
+    </div>
+    <div class="home-grid">
+      <div class="card new-card">
+        <h3>New figure</h3>
+        <div class="sizes" id="sizes"></div>
+        <form id="customSize" class="row">
+          <input type="number" id="cw" value="180" min="10" max="2000" step="1" aria-label="Width mm"> ×
+          <input type="number" id="ch" value="120" min="10" max="2000" step="1" aria-label="Height mm"> mm
+          <button class="small">Create</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Start from a template</h3>
+        <div class="tpl-grid" id="homeTemplates"></div>
+      </div>
+      <div class="card ai-card">
+        <h3>✨ Draft with AI</h3>
+        <p class="muted">Describe the figure in a sentence or two. Claude (your Claude plan) lays out a first draft from the icon library; you polish it.</p>
+        <button class="primary" id="homeAi">Describe a figure…</button>
+      </div>
+    </div>
+    <div class="recent-head"><h3>Your figures</h3><input id="projSearch" placeholder="Search…" class="search"></div>
+    <div class="recent" id="recent"></div>
+    <footer class="home-foot"><span id="versionLabel"></span> · <a href="#" id="quitLink">Quit BioCanvas</a></footer>
+  </section>
+
+  <!-- ======== editor ======== -->
+  <section id="editor" class="hidden">
+    <div id="stageWrap">
+      <div class="ruler-corner mono">mm</div>
+      <canvas id="rulerX" class="ruler"></canvas>
+      <canvas id="rulerY" class="ruler"></canvas>
+      <div id="workspace"><canvas id="stage"></canvas><div id="dropHint" class="drop-hint hidden">Drop images, SVG or icons</div></div>
+    </div>
+    <div id="resizer" title="Drag to resize"></div>
+    <aside id="panel">
+      <nav class="tabs" id="tabs">
+        <button data-tab="library" class="active">Library</button>
+        <button data-tab="templates">Templates</button>
+        <button data-tab="style">Style</button>
+        <button data-tab="layers">Layers</button>
+        <button data-tab="credits">Credits</button>
+      </nav>
+      <div class="tab-body" id="tab-library">
+        <div class="lib-search">
+          <input id="libQ" class="search" placeholder="Search 5,000 icons: mouse, nucleus, receptor…" autocomplete="off">
+          <div class="row wrap">
+            <select id="libSource"><option value="">All sources</option><option>Bioicons</option><option>Reactome</option></select>
+            <select id="libCat"><option value="">All categories</option></select>
+            <label class="chk"><input type="checkbox" id="libFree"> no credit needed</label>
+          </div>
+          <div class="quick" id="quickShapes"></div>
+        </div>
+        <div id="libStatus" class="muted small"></div>
+        <div id="libGrid" class="lib-grid"></div>
+        <button id="libMore" class="small hidden">More…</button>
+      </div>
+      <div class="tab-body hidden" id="tab-templates"><div class="tpl-grid" id="panelTemplates"></div></div>
+      <div class="tab-body hidden" id="tab-style"></div>
+      <div class="tab-body hidden" id="tab-layers"><div id="layers"></div></div>
+      <div class="tab-body hidden" id="tab-credits"></div>
+    </aside>
+  </section>
+</main>
+
+<footer id="status" class="editor-only">
+  <span id="stCursor">x — y —</span><span id="stBoard"></span><span id="stSel"></span>
+  <span class="grow"></span>
+  <label class="chk"><input type="checkbox" id="optSnap" checked> smart guides</label>
+  <label class="chk"><input type="checkbox" id="optGrid"> grid 5 mm</label>
+  <label class="chk"><input type="checkbox" id="optBg" checked> live background</label>
+</footer>
+
+<!-- dialogs -->
+<dialog id="exportDlg">
+  <form method="dialog">
+    <h3>Export figure</h3>
+    <div class="exp-grid">
+      <label class="opt"><input type="radio" name="fmt" value="pdf" checked><b>PDF</b><span>vector, for journals and Illustrator</span></label>
+      <label class="opt"><input type="radio" name="fmt" value="svg"><b>SVG</b><span>vector, editable anywhere</span></label>
+      <label class="opt"><input type="radio" name="fmt" value="tiff"><b>TIFF</b><span>journal raster (LZW)</span></label>
+      <label class="opt"><input type="radio" name="fmt" value="png"><b>PNG</b><span>slides, web, posters</span></label>
+    </div>
+    <div class="row wrap raster-only">
+      <label>Resolution <select id="expDpi"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi (line art)</option><option value="150">150 dpi</option></select></label>
+      <label class="chk png-only"><input type="checkbox" id="expTransparent"> transparent background</label>
+      <label class="chk tiff-only"><input type="checkbox" id="expCmyk"> CMYK</label>
+    </div>
+    <p class="muted small" id="expInfo"></p>
+    <div class="row end"><button value="cancel" class="ghost">Cancel</button><button type="button" class="primary" id="expGo">Export</button></div>
+  </form>
+</dialog>
+
+<dialog id="aiDlg" class="wide">
+  <form method="dialog">
+    <h3>✨ Draft a figure with Claude</h3>
+    <p class="muted small">Describe what the figure should show. Claude uses your Claude plan through Claude Code (no API key), picks icons from the library, and places everything as normal, editable objects on the current artboard.</p>
+    <textarea id="aiText" rows="5" placeholder="e.g. Progerin accumulates in aortic smooth muscle cells: show a healthy aorta vs an HGPS aorta, nucleus with lamin A vs progerin, nuclear rupture, and smooth muscle cell loss."></textarea>
+    <div class="examples" id="aiExamples"></div>
+    <div id="aiState" class="small"></div>
+    <div class="row end"><button value="cancel" class="ghost">Close</button><button type="button" class="primary" id="aiGo">Draft it</button></div>
+  </form>
+</dialog>
+
+<dialog id="newDlg">
+  <form method="dialog">
+    <h3>Artboard size</h3>
+    <div class="sizes" id="dlgSizes"></div>
+    <div class="row"><input type="number" id="nw" min="10" max="2000"> × <input type="number" id="nh" min="10" max="2000"> mm
+      <label class="chk">Background <input type="color" id="nbg" value="#ffffff"></label></div>
+    <div class="row end"><button value="cancel" class="ghost">Cancel</button><button type="button" class="primary" id="sizeGo">Apply</button></div>
+  </form>
+</dialog>
+
+<dialog id="helpDlg" class="wide">
+  <form method="dialog">
+    <h3>BioCanvas shortcuts</h3>
+    <table class="keys" id="keysTable"></table>
+    <p class="muted small">Icons: Bioicons (bioicons.com) and the Reactome Icon Library (reactome.org/icon-lib), each with its own licence. The Credits tab lists what your figure uses and writes the attribution text for the legend.</p>
+    <div class="row end"><button class="primary">Got it</button></div>
+  </form>
+</dialog>
+
+<div id="ctxMenu" class="menu-pop hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/bg.js"></script>
+<script src="/static/editor.js"></script>
+<script src="/static/science.js"></script>
+<script src="/static/templates.js"></script>
+<script src="/static/panels.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/lifecycle-client.js"></script>
+</body>
+</html>
