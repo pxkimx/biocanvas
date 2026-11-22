@@ -185,6 +185,12 @@ A.exportDialog = function () {
   d.onchange = upd; upd();
   $("#expGo").onclick = async () => {
     const fmt = d.querySelector("input[name=fmt]:checked").value, dpi = +$("#expDpi").value, name = ($("#docName").value || "figure").replace(/[\\/:*?"<>|]+/g, " ");
+    if (fmt === "png" || fmt === "tiff") {   // a browser can't draw a canvas past ~250 megapixels; say so instead of failing
+      const w = Math.round((ed.doc.width_mm / 25.4) * dpi), h = Math.round((ed.doc.height_mm / 25.4) * dpi);
+      if (!(dpi >= 72 && dpi <= 2400)) return UI.toast("Choose a resolution between 72 and 2400 dpi.", 5000);
+      if (w * h > 250e6 || Math.max(w, h) > 32000)
+        return UI.toast(`That would be ${w.toLocaleString()} × ${h.toLocaleString()} pixels, too large to export. Lower the dpi (600 is plenty for journals) or the artboard size; PDF and SVG have no size limit.`, 8000);
+    }
     const btn = $("#expGo"); btn.disabled = true; btn.textContent = "Exporting…";
     try {
       if (fmt === "svg") download(new Blob([ed.toSVG()], { type: "image/svg+xml" }), `${name}.svg`);

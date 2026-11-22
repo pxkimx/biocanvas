@@ -51,7 +51,7 @@ if [ -n "$RUNNING_VER" ]; then
   lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | xargs kill 2>/dev/null   # older builds may ignore /api/quit
   sleep 1
 elif lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t >/dev/null 2>&1; then
-  fail "Port $PORT is used by another program. Quit it, or start BioCanvas on another port: BC_PORT=8782 \"$0\""
+  fail "Port $PORT is used by another program. Quit it, or start BioCanvas on another port: BC_PORT=8781 \"$0\""
 fi
 
 # ---- find Python 3.10–3.13 built for this Mac's chip

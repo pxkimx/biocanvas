@@ -3,6 +3,7 @@
  * The choice lives in localStorage "theme"; until the user picks, the tool's own look is used
  * (<html data-default-theme="light|dark">). Put <span data-theme-switch></span> wherever the switch should appear.
  * Pages are told about changes with a "themechange" event on window (detail: "light" | "dark").
+ * Toolbox Launcher's choice is honoured too: ?appearance=light|dark on opening, and a {type: "toolbox-appearance"} message.
  */
 (function () {
   var KEY = "theme", root = document.documentElement;
@@ -20,7 +21,12 @@
     for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", String(bs[i].dataset.t === t));
     try { window.dispatchEvent(new CustomEvent("themechange", { detail: t })); } catch (e) {}
   }
-  apply(saved() || root.dataset.defaultTheme || "light");
+  // Toolbox Launcher hands over its own choice: ?appearance=light|dark when it opens the tool (applied and remembered)
+  var handed = null;
+  try { handed = new URLSearchParams(location.search).get("appearance"); } catch (e) {}
+  if (handed === "light" || handed === "dark") { try { localStorage.setItem(KEY, handed); } catch (e) {} }
+  else handed = null;
+  apply(handed || saved() || root.dataset.defaultTheme || "light");
 
   var SUN = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="currentColor"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></g></svg>';
   var MOON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.2A6 6 0 0 1 5.8 2.4a6 6 0 1 0 7.8 7.8z" fill="currentColor"/></svg>';
@@ -56,6 +62,11 @@
     set: function (t) { if (t !== "light" && t !== "dark") return; try { localStorage.setItem(KEY, t); } catch (e) {} apply(t); },
     mount: mount,
   };
+  // ...and a message when its switch is flipped while the tool is open in its frame
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (e.source === window.parent && window.parent !== window && d && d.type === "toolbox-appearance") ThemeSwitch.set(d.appearance);
+  });
   // another window of the same tool (a browser tab and the Toolbox Launcher frame) follows the change
   window.addEventListener("storage", function (e) { if (e.key === KEY && (e.newValue === "light" || e.newValue === "dark")) apply(e.newValue); });
   document.addEventListener("DOMContentLoaded", function () {

@@ -150,6 +150,31 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(round(img.info["dpi"][0]), 600)
         self.assertEqual(img.info.get("compression"), "tiff_lzw")
 
+    def test_tiff_export_rejects_bad_input_clearly(self):
+        def post(**body):
+            return self.c.post("/api/export/tiff", json={"png": png_data_url(), "dpi": 300, **body}, headers=H)
+        r = post(png="data:image/png;base64,@@not base64@@")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("damaged", r.get_json()["error"])
+        r = post(png="data:image/png;base64," + base64.b64encode(b"definitely not a png").decode())
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("couldn't be read", r.get_json()["error"])
+        r = post(dpi="three hundred")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("dpi", r.get_json()["error"])
+        self.assertEqual(post(dpi="600").status_code, 200)
+
+    def test_tiff_export_too_large_is_413_with_advice(self):
+        import struct
+        import zlib
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        # a PNG header that claims 20,000 × 20,000 pixels (400 megapixels); it is refused before anything is decoded
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 20000, 20000, 8, 2, 0, 0, 0)) + chunk(b"IEND", b"")
+        r = self.c.post("/api/export/tiff", json={"png": "data:image/png;base64," + base64.b64encode(png).decode(), "dpi": 1200}, headers=H)
+        self.assertEqual(r.status_code, 413)
+        self.assertIn("megapixels", r.get_json()["error"])
+
     def test_16bit_tiff_import_is_scaled_linearly(self):
         img = Image.new("I;16", (4, 1))
         for x, v in enumerate((0, 1000, 2000, 4000)):

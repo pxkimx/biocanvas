@@ -10,6 +10,7 @@ Normally started by "BioCanvas.app" (launch.sh). For development:
 from __future__ import annotations
 
 import base64
+import binascii
 import io
 import json
 import os
@@ -301,16 +302,42 @@ def pdf_font():
     return jsonify(error="no font"), 404
 
 
+TIFF_MAX_PIXELS = 250_000_000   # ~1200 dpi on a full journal page is 140 MP; far beyond this the Mac runs short of memory
+
+
+def too_big(w: int, h: int) -> str:
+    return (f"That export would be {w:,} × {h:,} pixels ({w * h / 1e6:.0f} megapixels); the largest TIFF BioCanvas writes is "
+            f"{TIFF_MAX_PIXELS // 1_000_000} megapixels. Lower the dpi (600 is plenty for journals) or the artboard size.")
+
+
 @app.post("/api/export/tiff")
 def export_tiff():
     """PNG (rendered in the browser at the chosen dpi) -> TIFF with the dpi recorded, LZW-compressed, RGB or CMYK."""
-    from PIL import Image
+    from PIL import Image, UnidentifiedImageError
     b = request.get_json(silent=True) or {}
     data = str(b.get("png", ""))
     if not data.startswith("data:image/png;base64,"):
-        return jsonify(error="No image"), 400
-    dpi = max(72, min(2400, int(b.get("dpi") or 300)))
-    img = Image.open(io.BytesIO(base64.b64decode(data.split(",", 1)[1])))
+        return jsonify(error="No image to convert. Try the export again."), 400
+    try:
+        dpi = max(72, min(2400, int(float(b.get("dpi") or 300))))
+    except (TypeError, ValueError):
+        return jsonify(error="The resolution must be a number of dpi between 72 and 2400."), 400
+    try:
+        raw = base64.b64decode(data.split(",", 1)[1], validate=True)
+    except (binascii.Error, ValueError):
+        return jsonify(error="The image data arrived damaged. Try the export again, or export PNG."), 400
+    Image.MAX_IMAGE_PIXELS = TIFF_MAX_PIXELS
+    try:
+        img = Image.open(io.BytesIO(raw))   # reads only the header, so the size can be checked before decoding
+        if img.width * img.height > TIFF_MAX_PIXELS:
+            return jsonify(error=too_big(img.width, img.height)), 413
+        img.load()
+    except Image.DecompressionBombError:
+        return jsonify(error="That export is too large for a TIFF. Lower the dpi or the artboard size."), 413
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        return jsonify(error="The image to convert couldn't be read. Try the export again, or export PNG."), 400
+    except MemoryError:
+        return jsonify(error="Not enough memory for a TIFF this large. Lower the dpi or the artboard size."), 413
     bg = Image.new("RGB", img.size, "white")
     bg.paste(img, mask=img.split()[-1] if img.mode in ("RGBA", "LA") else None)
     img = bg.convert("CMYK") if b.get("cmyk") else bg
