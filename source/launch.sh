@@ -122,7 +122,10 @@ if [ "$MODE" = terminal ]; then
   echo ">> Starting http://localhost:$PORT  (leave this window open; press Ctrl+C to stop)"
   ( for _ in $(seq 1 60); do curl -s -m 1 "http://localhost:$PORT/api/health" >/dev/null 2>&1 && { open "http://localhost:$PORT"; exit 0; }; sleep 1; done ) &
   export BC_LAUNCHER_PID=$$
-  exec "$VENV/bin/python" server.py 2>&1 | tee -a "$LOG"
+  "$VENV/bin/python" server.py 2>&1 | tee -a "$LOG"
+  # stop here when the server stops. ("exec" inside a pipeline does not replace this script, so without this exit it fell
+  # through into the GUI part below and started the server a second time after you quit.)
+  exit "${PIPESTATUS[0]}"
 fi
 
 # GUI mode: this launcher waits for the server, so the app sits in the Dock while BioCanvas is open.
